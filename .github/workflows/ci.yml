@@ -1,0 +1,25 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r host/requirements.txt ruff
+      - run: ruff check host
+      - run: pytest -m "not hardware"
+        working-directory: host
+  firmware:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y cmake gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+      - run: |
+          git clone --depth 1 -b 2.1.1 https://github.com/raspberrypi/pico-sdk ../pico-sdk
+          git -C ../pico-sdk submodule update --init --depth 1 lib/tinyusb
+      - run: |
+          PICO_SDK_PATH=$PWD/../pico-sdk cmake -S firmware -B build
+          cmake --build build -j4
